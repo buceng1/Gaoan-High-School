@@ -1,0 +1,19 @@
+# Keep exports, local configuration and working files out of the repository.
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+*.zip
+*.7z
+*.log
+*.tmp
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+node_modules/
+work/
+tmp/
+outputs/
