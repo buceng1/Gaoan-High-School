@@ -495,6 +495,18 @@
 @media(max-aspect-ratio:7/10){
  #loading .light{background:linear-gradient(180deg,#0c244599 0%,#12314d77 22%,#182f4700 40%,transparent 61%,#102541aa 78%,#0a1d31f2)}
 }
+#loading:not(.ready) #visits{display:none}
+#visits{position:relative;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+#visits summary{list-style:none;cursor:pointer;line-height:24px;color:white;text-shadow:0 1px 4px #132338}
+#visits summary::-webkit-details-marker{display:none}
+#visits summary:before{content:"";display:inline-block;width:6px;height:6px;background:#93efbd;border-radius:50%;margin:0 8px 2px 0}
+#visits summary:after{content:"⌃";margin-left:6px;color:#ffe4ad}
+#visits[open] summary:after{content:"⌄"}
+#visits dl{position:absolute;bottom:100%;right:0;margin:0 0 8px;padding:16px 20px;background:#10263af7;color:#f5f8fc;border:1px solid #fff3;border-radius:14px;box-shadow:0 8px 28px #001a3040;display:grid;grid-template-columns:auto auto;gap:9px 22px;font:14px/1.4 system-ui;max-height:74vh;overflow:auto}
+#visits dd{margin:0;color:#ffe4ad;text-align:right;font-variant-numeric:tabular-nums}
+#visits .note{grid-column:1/-1;font-size:12px;color:#bcd2e2;border-top:1px solid #fff3;padding-top:10px}
+#loading .coverfoot:has(#visits) .footHint{display:none}
+@media(max-width:540px){#loading .coverfoot:has(#visits) #status{display:none}#loading .coverfoot:has(#visits) .track{max-width:18vw}#visits{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#loading *{animation:none!important;transition:none!important}}
 </style>
 <div id="loading" role="dialog" aria-modal="true" aria-label="选择年代">
@@ -513,6 +525,58 @@
  <footer class="coverfoot"><span id="status" role="status">打开校园</span><div class="track"><b id="amount"></b></div><span id="meter">4%</span><span class="footHint">漫游时按 <b>1</b> 或 <b>2</b> 切换</span></footer>
 </div>
 <script>
+const visitLog=(()=>{
+ const base='https://buceng1.github.io/Gaoan-High-School/';
+ if(![base,base+'index.html',base.slice(0,-1)].includes(location.origin+location.pathname)||!window.fetch||!window.crypto?.getRandomValues||!window.AbortSignal?.timeout)return ()=>{};
+ const url='https://gaoan-campus-visits-1907.balmy-horse-6492.chatgpt.site/visits',key='gaoan:visitor1';
+ const privateMode=navigator.globalPrivacyControl||navigator.doNotTrack==='1';
+ if(privateMode&&location.hash!=='#visits')return ()=>{};
+ let id='',peek=location.hash==='#visits',last=0,started=false,errors=0,timer;
+ const foot=document.querySelector('#loading footer'),panel=document.createElement('details');
+ panel.id='visits';panel.open=peek;
+ panel.innerHTML='<summary title="查看漫游统计"></summary><dl><dt>近两分钟在线</dt><dd></dd><dt>今日访客</dt><dd></dd><dt>累计访客</dt><dd></dd><dt>浏览次数</dt><dd></dd><dt>2020 届纪念版</dt><dd></dd><dt>120 周年特殊版</dt><dd></dd><dt class="note">按浏览器估算访客，今日以北京时间为准<br>版本次数含首次选择和切换</dt></dl>';
+ panel.onkeydown=e=>{if(e.key==='Escape')panel.open=false};
+ function show(s){
+  const v=[s.online,s.today,s.uv,s.pv,s.memory,s.anniversary];
+  if(!foot.isConnected||!v.every(x=>Number.isSafeInteger(x)&&x>=0))return;
+  const f=v.map(x=>x.toLocaleString('zh-CN'));
+  panel.firstChild.textContent='在线 '+f[0]+'　·　累计到访 '+f[2]+' 人';
+  panel.querySelectorAll('dd').forEach((d,i)=>d.textContent=f[i]+(i<3?' 人':' 次'));
+  if(!panel.isConnected)foot.append(panel)
+ }
+ async function send(event){
+  if(errors>=3||!navigator.onLine)return;
+  try{
+   const r=await fetch(url,{method:event?'POST':'GET',body:event?id+'.'+event:undefined,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(7000),priority:'low'});
+   if(!r.ok)throw Error();
+   if(r.status===200)show(await r.json());
+   errors=0
+  }catch{if(++errors>=3)panel.remove()}
+ }
+ function beat(){
+  if(document.hidden||errors>=3)return;
+  if(Date.now()-last>=40000){last=Date.now();if(!peek)send('beat');if(foot.isConnected)send('')}
+ }
+ function start(){
+  if(started||document.hidden||!navigator.onLine)return;
+  if(!peek){
+   try{id=localStorage.getItem(key)||''}catch{}
+   if(!/^[a-f0-9]{32}$/.test(id)){
+    id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+    try{localStorage.setItem(key,id)}catch{}
+   }
+  }
+  started=true;last=Date.now();send(peek?'':'view');timer=setInterval(beat,45000)
+ }
+ addEventListener('online',()=>{errors=0;start();beat()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){start();beat()}});
+ setTimeout(start,0);
+ return modern=>{
+  if(privateMode){clearInterval(timer);return}
+  if(peek){peek=false;started=false;clearInterval(timer)}
+  try{start();if(started)send(modern?'anniversary':'memory')}catch{}
+ }
+})();
 const landingScreen=(()=>{
  let resolve;const wait=new Promise(r=>resolve=r),state={wait,choice:null};
  const box=document.querySelector('#loading'),options=[document.querySelector('#enter2020'),document.querySelector('#enterToday')];
@@ -1919,7 +1983,7 @@ function changeEra(target){
 function switchEra(target){
  if(!active||target===modern)return;
  clearTimeout(toastTimer);$('#toast').classList.remove('seen');
- changeEra(target);checkFrames=checkTime=0;
+ changeEra(target);checkFrames=checkTime=0;visitLog(modern);
 }
 
 
@@ -17075,7 +17139,7 @@ async function start(){
  if(shadow.needsUpdate||reflectedAt<0)drawWorld(0,true);
  const menu=$('#loading');menu.style.pointerEvents='none';menu.inert=true;HUD.inert=false;
  $('#view').focus({preventScroll:true});
- active=true;performance.mark('campus-enter');lastTime=performance.now();
+ active=true;visitLog(modern);performance.mark('campus-enter');lastTime=performance.now();
  requestAnimationFrame(frame);menu.classList.add('entering');
  setTimeout(()=>menu.remove(),430);
 }
